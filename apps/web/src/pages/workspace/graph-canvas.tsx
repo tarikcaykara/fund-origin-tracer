@@ -12,7 +12,7 @@ import {
 } from "@xyflow/react";
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { assetSymbol, formatAmount, formatUsd, shortAddress } from "../../format.ts";
-import { type GraphLayout, layoutGraph } from "../../graph-layout.ts";
+import { type GraphLayout, layoutGraph, seedViewport } from "../../graph-layout.ts";
 import {
   type AddressNodeData,
   buildGraphModel,
@@ -36,6 +36,8 @@ const EDGE_TYPES = { flow: GraphEdgeView };
 const LAYOUT_THROTTLE_MS = 500;
 const NEW_NODE_PULSE_MS = 1_400;
 const NEW_NODE_BADGE_MS = 2_000;
+/** Space, in layout units, kept between a hop header and the next column's. */
+const HOP_HEADER_GAP = 8;
 
 /** Room a dot's label needs to its right: 16px offset plus up to 11 mono characters. */
 const DOT_LABEL_EXTENT_PX = 96;
@@ -131,6 +133,9 @@ function GraphCanvasInner({
     density: "chips" as "chips" | "dots" | "compact",
   });
   const userMoved = useRef(false);
+  // What the automatic view shows while the user has not moved the graph: the whole graph, or
+  // the seed column at 100 % (Chips on a phone or tablet canvas).
+  const autoView = useRef<"fit" | "seed">("fit");
   const firstSeen = useRef(new Map<string, number>());
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 560 });
   const [layout, setLayout] = useState<GraphLayout | null>(null);
@@ -280,11 +285,13 @@ function GraphCanvasInner({
 
   useEffect(() => {
     if (userMoved.current || !layout || layout.positions.size === 0) return;
-    const frame = requestAnimationFrame(
-      () => void fitView({ ...fitOptions(density, "5.4%"), duration: 180 }),
-    );
+    const frame = requestAnimationFrame(() => {
+      const seed = autoView.current === "seed" ? seedViewport(layout, canvasSize) : null;
+      if (seed) void setViewport(seed, { duration: 180 });
+      else void fitView({ ...fitOptions(density, "5.4%"), duration: 180 });
+    });
     return () => cancelAnimationFrame(frame);
-  }, [density, fitView, layout]);
+  }, [canvasSize, density, fitView, layout, setViewport]);
 
   const edgeById = useMemo(() => new Map(edges.map((edge) => [edge.id, edge])), [edges]);
   const highlightedEdgeIds = useMemo(() => {
@@ -369,12 +376,22 @@ function GraphCanvasInner({
     [baseFocusNodes, model.groups],
   );
   const effectiveFocus = focusSelection && selection !== null;
-  const handleDensityChange = useCallback((value: "chips" | "dots") => {
-    userMoved.current = true;
-    setDensityOverride(value);
-  }, []);
+  const handleDensityChange = useCallback(
+    (value: "chips" | "dots") => {
+      if (breakpoint === "desktop") userMoved.current = true;
+      else {
+        // Phone and tablet open in dots: their canvas fits chips only at an unreadable zoom, so
+        // Chips shows the seed column at 100 % and Dots fits the whole graph again.
+        userMoved.current = false;
+        autoView.current = value === "chips" ? "seed" : "fit";
+      }
+      setDensityOverride(value);
+    },
+    [breakpoint],
+  );
   const fitAll = useCallback(() => {
     userMoved.current = false;
+    autoView.current = "fit";
     setFocusSelection(false);
     void fitView({ ...fitOptions(density, "5.4%"), duration: 200 });
   }, [density, fitView]);
@@ -611,27 +628,34 @@ function GraphCanvasInner({
           {layoutColumns.map((column) => (
             <div
               key={column.index}
-              className="absolute top-0 flex h-7 items-center gap-1.5 whitespace-nowrap type-mono-sm text-muted-foreground"
+              className="absolute top-0 flex h-7 items-center type-mono-sm text-muted-foreground"
               style={{
                 left: viewport.x + column.x * viewport.zoom,
-                width: layout?.nodeWidth ? layout.nodeWidth * viewport.zoom : undefined,
+                // The room up to the next column: zoomed far out, a header shortens instead of
+                // running into its neighbour.
+                width: layout
+                  ? Math.max(layout.nodeWidth, layout.columnSpacing - HOP_HEADER_GAP) *
+                    viewport.zoom
+                  : undefined,
               }}
             >
-              <strong className="font-semibold text-foreground">
-                {column.hop === 0 ? "SEED" : `HOP ${column.hop}`}
-              </strong>
-              <span>
-                {column.count}
-                {column.queued > 0
-                  ? phase === "running"
-                    ? ` · ${column.queued} queued`
-                    : phase === "paused"
-                      ? " waiting"
-                      : phase === "cancelled"
-                        ? " not expanded"
-                        : ""
-                  : ""}
-                {column.failed > 0 ? ` · ${column.failed} failed` : ""}
+              <span className="min-w-0 truncate">
+                <strong className="font-semibold text-foreground">
+                  {column.hop === 0 ? "SEED" : `HOP ${column.hop}`}
+                </strong>
+                <span className="ml-1.5">
+                  {column.count}
+                  {column.queued > 0
+                    ? phase === "running"
+                      ? ` · ${column.queued} queued`
+                      : phase === "paused"
+                        ? " waiting"
+                        : phase === "cancelled"
+                          ? " not expanded"
+                          : ""
+                    : ""}
+                  {column.failed > 0 ? ` · ${column.failed} failed` : ""}
+                </span>
               </span>
             </div>
           ))}

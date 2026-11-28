@@ -69,6 +69,26 @@ function overflowing(cells: Locator): Promise<string[]> {
   );
 }
 
+/** Pairs of elements whose boxes intersect by more than a pixel, by text. */
+function overlappingBoxes(elements: Locator): Promise<string[]> {
+  return elements.evaluateAll((items) => {
+    const boxes = items.map((item) => ({
+      text: item.textContent ?? "",
+      box: item.getBoundingClientRect(),
+    }));
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+            Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1,
+        )
+        .map((b) => `${a.text} × ${b.text}`),
+    );
+  });
+}
+
 /** Exactly one `h1`, and no heading more than one level below the heading before it. */
 async function expectHeadingOutline(page: Page, where: string): Promise<void> {
   const levels = await page
@@ -393,6 +413,55 @@ test.describe("phone (390 px)", () => {
     await fullGraph.getByRole("radio", { name: "Show graph dots" }).click();
     await expect(fullGraph.getByRole("radio", { name: "Show graph dots" })).toBeChecked();
     await expect(fullGraph.locator(".react-flow__minimap")).toHaveCount(0);
+    // Chips keep their size on a phone: the seed column shows whole at 100 %, and no chip or hop
+    // header covers another.
+    await fullGraph.getByRole("radio", { name: "Show graph chips" }).click();
+    const canvas = fullGraph.getByRole("region", { name: "Transfer graph" });
+    await expect
+      .poll(() =>
+        canvas.evaluate((region) => {
+          const pane = region.querySelector(".react-flow")?.getBoundingClientRect();
+          const seed = [...region.querySelectorAll(".react-flow__node")]
+            .find((node) => node.textContent?.includes("SEED"))
+            ?.getBoundingClientRect();
+          const transform =
+            region.querySelector<HTMLElement>(".react-flow__viewport")?.style.transform ?? "";
+          const zoom = Number(/scale\(([\d.]+)\)/.exec(transform)?.[1]);
+          if (!pane || !seed) return "no seed chip";
+          if (Math.abs(zoom - 1) > 0.01) return `zoom ${zoom}`;
+          const inside =
+            seed.left >= pane.left - 1 &&
+            seed.right <= pane.right + 1 &&
+            seed.top >= pane.top - 1 &&
+            seed.bottom <= pane.bottom + 1;
+          return inside ? "seed in view" : "seed outside the canvas";
+        }),
+      )
+      .toBe("seed in view");
+    const chips = canvas.locator(".react-flow__node");
+    // Each hop header box: its text must stay inside it, and the boxes must not overlap.
+    const hopHeaders = canvas
+      .locator("strong")
+      .filter({ hasText: /^(HOP \d+|SEED)$/ })
+      .locator("xpath=../..");
+    await expect(hopHeaders.first()).toBeVisible();
+    expect(await overlappingBoxes(chips), "chips").toEqual([]);
+    expect(await overlappingBoxes(hopHeaders), "hop headers").toEqual([]);
+    expect(await overflowing(hopHeaders), "hop header text").toEqual([]);
+    // Fit all zooms far out to show every column; the headers shorten instead of overlapping.
+    await fullGraph.getByRole("button", { name: "Fit all", exact: true }).click();
+    await expect
+      .poll(() =>
+        canvas.evaluate((region) => {
+          const transform =
+            region.querySelector<HTMLElement>(".react-flow__viewport")?.style.transform ?? "";
+          return Number(/scale\(([\d.]+)\)/.exec(transform)?.[1]);
+        }),
+      )
+      .toBeLessThan(0.5);
+    expect(await overlappingBoxes(chips), "chips after Fit all").toEqual([]);
+    expect(await overlappingBoxes(hopHeaders), "hop headers after Fit all").toEqual([]);
+    expect(await overflowing(hopHeaders), "hop header text after Fit all").toEqual([]);
     await fullGraph.getByRole("button", { name: "× Close", exact: true }).click();
     await expect(fullGraph).toBeHidden();
 
