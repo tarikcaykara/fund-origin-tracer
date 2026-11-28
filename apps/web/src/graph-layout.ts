@@ -4,6 +4,15 @@ import type { AddressNodeData, GraphModel } from "./graph-model.ts";
 const NODE_WIDTH = 132;
 const NODE_HEIGHT = 20;
 const DOT_SIZE = 12;
+const PADDING_X = 14;
+/**
+ * Least room between two hop columns and between two addresses in a column. Columns and rows
+ * spread over the canvas when it has room; a narrower or shorter canvas never squeezes them below
+ * these gaps, the graph grows past it instead and fits zoom out. Chips need room for the edges
+ * between columns; dots only have to stay apart.
+ */
+const MIN_COLUMN_GAP = { chips: 40, dots: 16 } as const;
+const MIN_ROW_GAP = 4;
 
 export type GraphLayoutOptions = {
   width: number;
@@ -16,6 +25,9 @@ export type GraphColumn = {
   hop: number;
   index: number;
   x: number;
+  /** Top of the column's first slot; with `height`, the stretch its addresses take up. */
+  top: number;
+  height: number;
   count: number;
   queued: number;
   failed: number;
@@ -26,6 +38,8 @@ export type GraphLayout = {
   columns: GraphColumn[];
   nodeWidth: number;
   nodeHeight: number;
+  /** Distance between the left edges of neighbouring hop columns; the node width for one column. */
+  columnSpacing: number;
 };
 
 export function layoutGraph(model: GraphModel, options: GraphLayoutOptions): GraphLayout {
@@ -55,11 +69,18 @@ export function layoutGraph(model: GraphModel, options: GraphLayoutOptions): Gra
 
   const positions = new Map<string, { x: number; y: number }>();
   const placedRows = new Map<string, number>();
-  const paddingX = 14;
+  const paddingX = PADDING_X;
   const paddingY = 12;
   const availableHeight = Math.max(nodeHeight, height - paddingY * 2);
+  const minStep = nodeHeight + MIN_ROW_GAP;
   const maxStep = nodeHeight + 16;
-  const spacingX = model.maxHop === 0 ? 0 : (width - paddingX * 2 - nodeWidth) / model.maxHop;
+  const spacingX =
+    model.maxHop === 0
+      ? 0
+      : Math.max(
+          nodeWidth + MIN_COLUMN_GAP[density],
+          (width - paddingX * 2 - nodeWidth) / model.maxHop,
+        );
   const columns: GraphColumn[] = [];
 
   for (let index = 0; index < nodeColumns.length; index++) {
@@ -88,7 +109,10 @@ export function layoutGraph(model: GraphModel, options: GraphLayoutOptions): Gra
       return aCenter - bCenter || a.address.localeCompare(b.address);
     });
 
-    const slot = column.length === 0 ? 0 : Math.min(maxStep, availableHeight / column.length);
+    const slot =
+      column.length === 0
+        ? 0
+        : Math.max(minStep, Math.min(maxStep, availableHeight / column.length));
     const totalHeight = slot * column.length;
     const startY = Math.max(paddingY, (height - totalHeight) / 2);
     const x = model.maxHop === 0 ? (width - nodeWidth) / 2 : paddingX + index * spacingX;
@@ -103,8 +127,41 @@ export function layoutGraph(model: GraphModel, options: GraphLayoutOptions): Gra
       if (node.failed) failed++;
     }
     const hop = direction === "backward" ? model.maxHop - index : index;
-    columns.push({ hop, index, x: Math.round(x), count: column.length, queued, failed });
+    columns.push({
+      hop,
+      index,
+      x: Math.round(x),
+      top: Math.round(startY),
+      height: Math.round(totalHeight),
+      count: column.length,
+      queued,
+      failed,
+    });
   }
 
-  return { positions, columns, nodeWidth, nodeHeight };
+  return {
+    positions,
+    columns,
+    nodeWidth,
+    nodeHeight,
+    columnSpacing: model.maxHop === 0 ? nodeWidth : spacingX,
+  };
+}
+
+/**
+ * The viewport that shows the seed column whole at 100 %, centred on its addresses. A graph wider
+ * than the canvas shifts left just far enough to bring the seed column in (the last column of a
+ * backward trace); one that fits, or a forward trace whose seed column comes first, stays put.
+ */
+export function seedViewport(
+  layout: GraphLayout,
+  canvas: { width: number; height: number },
+): { x: number; y: number; zoom: number } | null {
+  const seed = layout.columns.find((column) => column.hop === 0);
+  if (!seed) return null;
+  return {
+    x: Math.min(0, canvas.width - PADDING_X - seed.x - layout.nodeWidth),
+    y: Math.round(canvas.height / 2 - (seed.top + seed.height / 2)),
+    zoom: 1,
+  };
 }
