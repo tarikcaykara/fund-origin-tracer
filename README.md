@@ -5,6 +5,8 @@
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](tsconfig.base.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+**Live demo: <https://fot.caykara.com>.** It replays the three recorded scenarios and screens any address against the bundled labels and the OFAC list. Live traces are off there; use the [Quick start](#quick-start) or [Docker](#docker) to trace your own transactions.
+
 Open-source crypto fund-flow tracer for compliance, fraud and incident-response teams: source and destination of funds, linked wallets and explainable exposure on Ethereum, Polygon, Arbitrum and TRON. Self-hosted, no black-box score.
 
 ![The Ethereum source-of-funds demo: the trace streams in hop columns, then the address panel, exchange touchpoints, flags and the printable evidence report](docs/demo.gif)
@@ -75,6 +77,30 @@ docker compose up -d --build  # http://localhost:3000 (override the host port wi
 The image runs the server only (the web UI is prebuilt into it). Results and the response cache live in the `data` named volume at `/app/data`. Inside the container `PORT` is fixed at 3000, `DATA_DIR` at `/app/data` and `HOST` at `0.0.0.0`; the compose file sets them after reading `.env`, and `PORT` in `.env` only changes the host port. Compose tags the image `fund-origin-tracer:${FOT_VERSION:-local}`; set `FOT_VERSION` in `.env` to keep several builds side by side and switch between them. Container logs are capped at three 10 MB files.
 
 **Upgrading from 1.2.x:** compose now publishes the port on `127.0.0.1` only, so other machines on your network can no longer reach it. For LAN access, change the mapping in `docker-compose.yml` (for example `"0.0.0.0:${PORT:-3000}:3000"`) or put a reverse proxy in front, and list the names or addresses clients use in `ALLOWED_HOSTS`.
+
+### Public demo
+
+The [live demo](https://fot.caykara.com) is this image with `DEMO_ONLY=true`. To host one:
+
+- **`.env`:** `DEMO_ONLY=true`, `ALLOWED_HOSTS=<your public host name>` and no API keys. Visitors can run the recorded demos and screen addresses. They cannot start live traces (`403 demo_only`) or change stored investigations; see [Demo mode](docs/api.md#demo-mode). Without `ALLOWED_HOSTS`, every request that arrives under the public name answers `403 host_not_allowed`.
+- **In front:** a tunnel or reverse proxy on the loopback port that:
+  - keeps the `Host` header;
+  - does not buffer `text/event-stream` responses (the run stream);
+  - lets idle connections live longer than the stream's 15 s keepalive.
+
+  A Cloudflare Tunnel routed straight to the port does all three. The app serves plain HTTP and sends no HSTS; TLS and HSTS belong to the tunnel or proxy.
+- **Memory:** measured with `DEMO_ONLY=true` and the live OFAC list (macOS arm64, 2026-11-19), the server uses:
+  - about 126 MB idle once the list is loaded;
+  - 380 MB at peak with 8 demo replays at once, the most it admits;
+  - 212 MB afterwards.
+
+  Cap it in a `docker-compose.override.yml` next to `docker-compose.yml`, which `docker compose` reads automatically:
+
+  ```yaml
+  services:
+    fot:
+      mem_limit: 768m
+  ```
 
 ## CLI
 
