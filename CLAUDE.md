@@ -106,3 +106,20 @@ Open-source crypto fund-flow tracer (Ethereum, Polygon, Arbitrum, TRON) for comp
 - Commits reference their issue with a `Refs #N` footer, or `Closes #N` on the commit that finishes it. The owner pushes and closes issues; never close one yourself.
 - After v1, branches are `<type>/<issue-number>-<slug>` (`<type>/<slug>` when there is no issue) and the PR body says `Closes #N`. A milestone is a release (`vX.Y.Z — Theme`, with a "Done when:" description); work not planned for soon stays out of milestones.
 - `master` is protected by the repository ruleset "Protect master" (GitHub settings, not a file): pull request required with 0 approvals, required status checks `check` and `smoke` from GitHub Actions, branches need not be up to date, force pushes and deletion blocked. Repository admins may bypass on pull requests only, so even the owner cannot push to `master` directly.
+
+## Public demo
+
+- `https://fot.caykara.com` is the public `DEMO_ONLY` instance:
+  - a release tag's compose image, `fund-origin-tracer:<version>`, chosen by `FOT_VERSION`;
+  - `ALLOWED_HOSTS=fot.caykara.com`;
+  - no API keys.
+
+  It is deployed by hand after a release. The server and its runbook live outside this repository: never write a server path, port, tunnel or account detail here, in issues or in PRs.
+- Check it after a deploy:
+
+  ```bash
+  curl -s https://fot.caykara.com/api/health   # "version":"<release>", "demoOnly":true
+  curl -sI https://fot.caykara.com/ | grep -iE 'content-security-policy|x-frame-options'
+  curl -s -w '\n%{http_code}\n' -XPOST https://fot.caykara.com/api/runs -H 'content-type: application/json' \
+    -d '{"chain":"ethereum","direction":"backward","seeds":[{"kind":"tx","value":"0x8e463bd42d8cc09e3d05449676c631132dcb170147fc410d406e9049822fe998"}]}'   # 403 demo_only
+  ```
