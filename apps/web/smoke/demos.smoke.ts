@@ -130,6 +130,18 @@ function smallTargets(page: Page): Promise<string[]> {
   });
 }
 
+/** Buttons whose icon is missing or smaller than 20 × 20 px, by accessible name. */
+function smallIcons(buttons: Locator): Promise<string[]> {
+  return buttons.evaluateAll((items) =>
+    items.flatMap((button) => {
+      const box = button.querySelector("svg")?.getBoundingClientRect();
+      if (box && box.width >= 20 && box.height >= 20) return [];
+      const size = box ? `${Math.round(box.width)}×${Math.round(box.height)}` : "no icon";
+      return [`${button.getAttribute("aria-label") ?? button.textContent ?? ""} (${size})`];
+    }),
+  );
+}
+
 /** Column headers with no text content; an `aria-label` alone does not count (axe `empty-table-header`). */
 function emptyColumnHeaders(page: Page): Promise<string[]> {
   return page
@@ -502,6 +514,12 @@ test.describe("phone (390 px)", () => {
     const sheet = page.getByRole("dialog", { name: "Selection details" });
     await expect(sheet).toBeVisible();
     expect(await smallTargets(page), "detail sheet").toEqual([]);
+    const sheetControls = sheet.getByRole("button", {
+      name: /^(Previous selection|Next selection|Close detail panel)$/,
+    });
+    // Close plus Previous and/or Next: the Path step selects an edge of a multi-edge run.
+    expect(await sheetControls.count(), "sheet header controls").toBeGreaterThanOrEqual(2);
+    expect(await smallIcons(sheetControls), "sheet header icons").toEqual([]);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
     await page.getByRole("button", { name: "Open menu" }).click();

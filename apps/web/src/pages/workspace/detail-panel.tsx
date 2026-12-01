@@ -8,6 +8,7 @@ import {
   type TraceEdge,
   transferId,
 } from "@fot/core/schema";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { StopTag } from "@/components/badges.tsx";
@@ -173,7 +174,7 @@ export function DetailPanel({
             aria-label="Previous selection"
             onClick={onPrev}
           >
-            ‹
+            <ChevronLeft aria-hidden="true" className="size-4 max-md:size-5" />
           </Button>
         ) : null}
         {onNext ? (
@@ -185,7 +186,7 @@ export function DetailPanel({
             aria-label="Next selection"
             onClick={onNext}
           >
-            ›
+            <ChevronRight aria-hidden="true" className="size-4 max-md:size-5" />
           </Button>
         ) : null}
         <Button
@@ -196,7 +197,7 @@ export function DetailPanel({
           aria-label="Close detail panel"
           onClick={onClose}
         >
-          ×
+          <X aria-hidden="true" className="size-4 max-md:size-5" />
         </Button>
       </header>
       <div key={selectionKey(selection)} className="min-h-0 flex-1 overflow-y-auto">
