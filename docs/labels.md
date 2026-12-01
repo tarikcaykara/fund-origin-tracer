@@ -107,13 +107,13 @@ Open a pull request that edits the relevant `packages/core/labels/<chain>.json` 
 
 ## Coverage
 
-Counts as of 2026-11-20 (entries per category):
+Counts as of 2026-12-01 (entries per category):
 
 | Chain | exchange | dex | bridge | mixer | token | Total |
 |---|---:|---:|---:|---:|---:|---:|
-| Ethereum | 61 | 15 | 15 | 26 | 5 | 122 |
-| Polygon | 102 | 10 | 8 | 4 | 6 | 130 |
-| Arbitrum | 119 | 8 | 6 | 4 | 5 | 142 |
+| Ethereum | 61 | 15 | 24 | 26 | 5 | 131 |
+| Polygon | 102 | 10 | 17 | 4 | 6 | 139 |
+| Arbitrum | 119 | 8 | 15 | 4 | 5 | 151 |
 | TRON | 53 | 8 | 14 | 0 | 4 | 79 |
 
 Known gaps (these are gaps in verified coverage, not statements that the entities are absent):
@@ -123,7 +123,7 @@ Known gaps (these are gaps in verified coverage, not statements that the entitie
 - **Coinbase and Crypto.com**: Ethereum only (Coinbase has no verified Polygon/TRON entries).
 - **Gate on Ethereum** is listed through the explorer's `Gate Deposit` tags only (deposit-side addresses), not hot wallets.
 - **Mixers**: Tornado Cash pools only on Ethereum, Polygon and Arbitrum; Tornado Cash is the only mixer covered.
-- **Bridges** cover Stargate, Across, Hop, Celer cBridge, deBridge, the Polygon PoS bridge (Ethereum side), the THORChain router (Ethereum) and the Arbitrum gateways/inbox where a source was found. On TRON they cover the BitTorrent Chain (BTTC) bridge proxies, deBridge DLN, Allbridge Core (the bridge and pools used until July 2026 and the current OFT interface) and the USDT0 Legacy Mesh, all from the protocols' own documentation. The BTTC bridge and the Allbridge Core pools are discontinued; their labels stay for older transfers. THORChain's TRON inbound address is a rotating vault without a router contract, so it is not labeled. Other bridges are not covered.
+- **Bridges** cover Stargate, Across, Hop, Celer cBridge, deBridge, the Polygon PoS bridge (Ethereum side), the THORChain router (Ethereum) and the Arbitrum gateways/inbox where a source was found. On Ethereum, Polygon and Arbitrum they also cover Circle CCTP (V1 `TokenMessenger` and `TokenMinter`; V2 `TokenMessengerV2`, `TokenMessengerWithFees` and `TokenMinterV2`), Wormhole Wrapped Token Transfers (WTT), Synapse (`SynapseBridge`, `SynapseRouter`) and the Axelar gateway, from Circle's and Wormhole's contract address pages and the Synapse and Axelar deployment files on GitHub. A CCTP deposit moves the USDC to the `TokenMinter`, which burns it, so a forward trace stops there; on the destination chain the minted USDC arrives from the zero address. On TRON they cover the BitTorrent Chain (BTTC) bridge proxies, deBridge DLN, Allbridge Core (the bridge and pools used until July 2026 and the current OFT interface) and the USDT0 Legacy Mesh, all from the protocols' own documentation. The BTTC bridge and the Allbridge Core pools are discontinued; their labels stay for older transfers. THORChain's TRON inbound address is a rotating vault without a router contract, so it is not labeled. Other bridges are not covered.
 - **DEX coverage** is routers only (Uniswap, 1inch, 0x, Velora/ParaSwap, SushiSwap, Curve, QuickSwap, PancakeSwap, CoW, OKX DEX, SunSwap); pools and aggregators not listed are unlabeled.
 - **Tokens**: canonical stablecoins and wrapped natives only. On Polygon and Arbitrum the Tether token is now the USDT0 deployment (symbol `USDT0` / `USD₮0`), and the TRON USDC contract is the deprecated "USD Coin Old".
 - The OFAC SDN list is a separate source (`origin: "ofac"`), loaded at runtime rather than bundled; see [OFAC SDN](#ofac-sdn).
