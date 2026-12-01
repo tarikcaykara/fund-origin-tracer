@@ -1016,6 +1016,78 @@
       "verifiedAt": "2026-10-20"
     },
     {
+      "address": "0x9daf8c91aefae50b9c0e69629d3f6ca40ca3b3fe",
+      "name": "Circle CCTP V1 TokenMessenger",
+      "category": "bridge",
+      "entity": "Circle",
+      "source": "https://developers.circle.com/cctp/v1/evm-smart-contracts",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0x10f7835f827d6cf035115e10c50a853d7fb2d2ec",
+      "name": "Circle CCTP V1 TokenMinter",
+      "category": "bridge",
+      "entity": "Circle",
+      "source": "https://developers.circle.com/cctp/v1/evm-smart-contracts",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0x28b5a0e9c621a5badaa536219b3a228c8168cf5d",
+      "name": "Circle CCTP TokenMessengerV2",
+      "category": "bridge",
+      "entity": "Circle",
+      "source": "https://developers.circle.com/cctp/references/contract-addresses",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0x71f54f818671cd0d7ea140da213e5c8b5c92a408",
+      "name": "Circle CCTP TokenMessengerWithFees",
+      "category": "bridge",
+      "entity": "Circle",
+      "source": "https://developers.circle.com/cctp/references/contract-addresses",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0xfd78ee919681417d192449715b2594ab58f5d002",
+      "name": "Circle CCTP TokenMinterV2",
+      "category": "bridge",
+      "entity": "Circle",
+      "source": "https://developers.circle.com/cctp/references/contract-addresses",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0x5a58505a96d1dbf8df91cb21b54419fc36e93fde",
+      "name": "Wormhole Wrapped Token Transfers (WTT)",
+      "category": "bridge",
+      "entity": "Wormhole",
+      "source": "https://wormhole.com/docs/reference/contract-addresses/",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0x8f5bbb2bb8c2ee94639e55d5f41de9b4839c1280",
+      "name": "SynapseBridge",
+      "category": "bridge",
+      "entity": "Synapse",
+      "source": "https://raw.githubusercontent.com/synapsecns/synapse-contracts/master/deployments/polygon/SynapseBridge.json",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0x7e7a0e201fd38d3adaa9523da6c109a07118c96a",
+      "name": "SynapseRouter",
+      "category": "bridge",
+      "entity": "Synapse",
+      "source": "https://raw.githubusercontent.com/synapsecns/synapse-contracts/master/deployments/polygon/SynapseRouter.json",
+      "verifiedAt": "2026-12-01"
+    },
+    {
+      "address": "0x6f015f16de9fc8791b234ef68d486d2bf203fba8",
+      "name": "AxelarGateway",
+      "category": "bridge",
+      "entity": "Axelar",
+      "source": "https://raw.githubusercontent.com/axelarnetwork/axelar-contract-deployments/main/axelar-chains-config/info/mainnet.json",
+      "verifiedAt": "2026-12-01"
+    },
+    {
       "address": "0xdf231d99ff8b6c6cbf4e9b9a945cbacef9339178",
       "name": "Tornado.Cash: 1,000 MATIC",
       "category": "mixer",
