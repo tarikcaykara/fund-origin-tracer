@@ -619,6 +619,107 @@ describe("swap-through", () => {
     expect(edgeBy(out, (e) => e.far === ROUTER).swap?.asset).toEqual(USDT);
     expect(edgeBy(out, (e) => e.far === U).swap?.asset).toEqual(WETH);
   });
+
+  test("a tx seed whose bridge-labeled address sends one asset and receives another in the same tx stops that leg with entity and never lists the bridge's transfers", async () => {
+    const BRIDGE = addr(50);
+    const POOL = addr(51);
+    const OTHER = addr(52);
+    const deposit = mkTransfer({ tx: 1, from: U, to: BRIDGE, amount: 1000, ts: T0, asset: USDC });
+    const intoPool = mkTransfer({
+      tx: 1,
+      from: BRIDGE,
+      to: POOL,
+      amount: 1000,
+      ts: T0,
+      asset: USDC,
+    });
+    const fromPool = mkTransfer({
+      tx: 1,
+      from: POOL,
+      to: BRIDGE,
+      amount: 999,
+      ts: T0,
+      asset: USDT,
+    });
+    // A later transfer of the bridge carries another user's funds.
+    const later = mkTransfer({
+      tx: 2,
+      from: BRIDGE,
+      to: OTHER,
+      amount: 999,
+      ts: T0 + 60,
+      asset: USDT,
+    });
+    const provider = new FakeProvider({
+      transfers: [deposit, intoPool, fromPool, later],
+      txs: [mkTx(txHash(1), [deposit, intoPool, fromPool])],
+    });
+    const { out } = await run(params({ direction: "forward" }), provider, {
+      labels: labelsOf([{ address: BRIDGE, name: "Acme Bridge", category: "bridge" }]),
+    });
+
+    const leg = edgeBy(out, (e) => e.near === BRIDGE && e.far === POOL);
+    expect(leg.swap?.asset).toEqual(USDT);
+    expect(leg).toMatchObject({
+      status: "stopped",
+      stopReason: "entity",
+      stopDetail: "Acme Bridge",
+    });
+    expect(provider.listCalls.map((c) => c.key)).not.toContain(BRIDGE);
+    expect(out.edges.some((e) => e.far === OTHER)).toBe(false);
+  });
+
+  test("a transfer into a bridge-labeled far whose sender receives another asset in the same tx stops with entity", async () => {
+    const AGG = addr(53);
+    const GATEWAY = addr(54);
+    const REFUNDER = addr(55);
+    const NEXT = addr(56);
+    const seedLeg = mkTransfer({ tx: 1, from: U, to: AGG, amount: 600, ts: T0, asset: USDC });
+    const deposit = mkTransfer({
+      tx: 2,
+      from: AGG,
+      to: GATEWAY,
+      amount: 600,
+      ts: T0 + 30,
+      asset: USDC,
+    });
+    const refund = mkTransfer({
+      tx: 2,
+      from: REFUNDER,
+      to: AGG,
+      amount: 0.0001,
+      ts: T0 + 30,
+      asset: WETH,
+    });
+    // Swap-through would follow the aggregator's later WETH instead of stopping at the gateway.
+    const laterWeth = mkTransfer({
+      tx: 3,
+      from: AGG,
+      to: NEXT,
+      amount: 0.0001,
+      ts: T0 + 90,
+      asset: WETH,
+    });
+    const provider = new FakeProvider({
+      transfers: [seedLeg, deposit, refund, laterWeth],
+      txs: [mkTx(txHash(1), [seedLeg])],
+      bothDirections: true,
+    });
+    const { out } = await run(params({ direction: "forward", maxBranches: 1 }), provider, {
+      labels: labelsOf([{ address: GATEWAY, name: "Acme Gateway", category: "bridge" }]),
+    });
+
+    const intoGateway = edgeBy(out, (e) => e.far === GATEWAY);
+    expect(intoGateway.swap?.asset).toEqual(WETH);
+    expect(intoGateway).toMatchObject({
+      depth: 1,
+      status: "stopped",
+      stopReason: "entity",
+      stopDetail: "Acme Gateway",
+    });
+    expect(provider.listCalls.map((c) => c.key)).toEqual([AGG]);
+    expect(out.edges.some((e) => e.far === NEXT)).toBe(false);
+  });
 });
 
 describe("seeds", () => {

@@ -75,6 +75,8 @@ const DEFAULT_STOP_CATEGORIES: ReadonlySet<LabelCategory> = new Set([
   "token",
 ]);
 const THROUGH_STOP_CATEGORIES: ReadonlySet<LabelCategory> = new Set(["mixer"]);
+/** Entities a swap passes through (a DEX router or pool, a token contract); other stop-set labels stop a swap leg. */
+const SWAP_THROUGH_CATEGORIES: ReadonlySet<LabelCategory> = new Set(["dex", "token"]);
 
 const FNV_OFFSET = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
@@ -217,6 +219,7 @@ export async function runTrace(
   const concurrency = Math.max(1, deps.concurrency ?? 4);
   const startedAt = now();
   const norm = (a: string): string => normalizeAddress(chain, a);
+  const txSeedIds = new Set(params.seeds.filter((s) => s.kind === "tx").map((s) => s.id));
 
   const runAbort = new AbortController();
   const signal = AbortSignal.any([controller.signal, runAbort.signal]);
@@ -534,14 +537,27 @@ export async function runTrace(
     if (labels.isSanctioned(chain, edge.far) || sanctionedLabel) {
       return { reason: "sanctioned", detail: sanctionedLabel?.name ?? null };
     }
+    const through =
+      params.traceThroughEntities ||
+      (edge.id === targetId && continueFrom !== undefined && continueFrom.throughEntities);
+    const stopSet = through ? THROUGH_STOP_CATEGORIES : DEFAULT_STOP_CATEGORIES;
     if (edge.swap === null) {
-      const through =
-        params.traceThroughEntities ||
-        (edge.id === targetId && continueFrom !== undefined && continueFrom.throughEntities);
-      const stopSet = through ? THROUGH_STOP_CATEGORIES : DEFAULT_STOP_CATEGORIES;
       const hit = farLabels.find((l) => stopSet.has(l.category));
       if (hit) return { reason: "entity", detail: hit.name };
       if (meta.path.has(norm(edge.far))) return { reason: "cycle", detail: null };
+    } else {
+      // Swap-through follows a user through a DEX or a token contract; a bridge, an exchange or a
+      // mixer on the far side keeps the funds, as it does for a non-swap edge.
+      const hit = farLabels.find(
+        (l) => stopSet.has(l.category) && !SWAP_THROUGH_CATEGORIES.has(l.category),
+      );
+      if (hit) return { reason: "entity", detail: hit.name };
+      // A tx seed takes every leg of its transaction, also those an entity sends on; following such
+      // a leg would list the entity's own transfers, which carry other users' funds.
+      if (edge.seedId !== null && txSeedIds.has(edge.seedId)) {
+        const nearHit = labels.lookup(chain, edge.near).find((l) => stopSet.has(l.category));
+        if (nearHit) return { reason: "entity", detail: nearHit.name };
+      }
     }
     if (edge.depth >= depthLimit) return { reason: "max_depth", detail: null };
     if (state.expanded >= params.maxEdges) return { reason: "max_edges", detail: null };
