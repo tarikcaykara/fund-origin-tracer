@@ -12,7 +12,7 @@
     },
     "apps/cli": {
       "name": "@fot/cli",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "bin": {
         "fot": "src/main.ts",
       },
@@ -23,7 +23,7 @@
     },
     "apps/server": {
       "name": "@fot/server",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "dependencies": {
         "@fot/core": "workspace:*",
         "@hono/zod-validator": "0.9.1",
@@ -33,7 +33,7 @@
     },
     "apps/web": {
       "name": "@fot/web",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "dependencies": {
         "@fontsource/ibm-plex-mono": "5.3.2",
         "@fontsource/ibm-plex-sans": "5.3.1",
@@ -64,7 +64,7 @@
     },
     "packages/core": {
       "name": "@fot/core",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "dependencies": {
         "viem": "2.58.10",
         "zod": "4.6.7",
