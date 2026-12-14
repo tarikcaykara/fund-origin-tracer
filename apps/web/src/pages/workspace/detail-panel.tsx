@@ -15,7 +15,7 @@ import { StopTag } from "@/components/badges.tsx";
 import { AddressChip, ExplorerLink, type LabelIndex, TxLink } from "@/components/links.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
-import type { ExpansionProgress } from "@/expansion.ts";
+import { type ExpansionProgress, expandNote, followedAddress } from "@/expansion.ts";
 import { useCopyText } from "@/lib/clipboard.ts";
 import {
   assetSymbol,
@@ -686,7 +686,7 @@ function TransferPanel({
   const remainingDropped = Math.max(0, orderedDropped.length - visibleDropped.length);
   const fromLabel = labels.get(transfer.from)?.labels[0]?.name;
   const toLabel = labels.get(transfer.to)?.labels[0]?.name;
-  const followed = edge.far;
+  const followed = followedAddress(edge);
   const continuationWord = direction === "backward" ? "earlier" : "later";
   const statusText = expanding
     ? "Expanding"
@@ -731,7 +731,10 @@ function TransferPanel({
           <dt className="text-muted-foreground">Followed</dt>
           <dd className="min-w-0 break-all type-mono-sm">
             {shortAddress(chain, followed)}{" "}
-            <span className="text-muted-foreground">({direction})</span>
+            <span className="text-muted-foreground">
+              ({direction}
+              {edge.swap ? `, via swap: ${assetSymbol(edge.swap.asset)}` : ""})
+            </span>
           </dd>
           <dt className="text-muted-foreground">Time</dt>
           <dd className="type-mono-sm">{formatTimestamp(transfer.timestamp)}</dd>
@@ -941,7 +944,6 @@ function StoppedSection({
 }) {
   if (edge.stopReason === null) return null;
   const detail = edge.stopDetail ?? STOP_TAGS[edge.stopReason].text;
-  const continuation = params.direction === "backward" ? "earlier" : "later";
   return (
     <section className="space-y-2.5 border-b border-border bg-muted px-4 py-3.5">
       <div className="flex items-center gap-2 text-sm font-semibold">
@@ -949,12 +951,7 @@ function StoppedSection({
         <span>Stopped: {detail.replace(/^Stopped: /, "")}</span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {shortAddress(edge.transfer.chain, edge.far)} was not expanded. Expanding lists its{" "}
-        {continuation} transfers and adds up to {params.maxBranches} of them one hop further, with
-        the run's selection rules; expand those to continue.
-        {edge.stopReason === "entity"
-          ? " It continues through this entity; mixers still stop."
-          : ""}
+        {expandNote(edge, params.direction, params.maxBranches)}
       </p>
       {EXPANDABLE_REASONS.has(edge.stopReason) ? (
         <div className="space-y-1.5">
