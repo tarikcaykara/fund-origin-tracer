@@ -56,14 +56,14 @@ Applied in this order when an edge is popped. The first match stops the edge (`s
 |---|---|---|
 | 1 | `far` is the chain's zero address | `mint` |
 | 2 | `far` is on the OFAC SDN list or carries a `sanctioned` label | `sanctioned` |
-| 3 | `far` carries a label whose category is in the stop set (skipped for swap-through edges) | `entity` (detail = label name) |
+| 3 | `far` carries a label whose category is in the stop set; for a swap-through edge only labels other than `dex` and `token` count, and a swap leg of a `tx` seed also stops when its `near` carries a stop-set label | `entity` (detail = label name, `far`'s first) |
 | 4 | `far` is already in the edge's path (skipped for swap-through edges) | `cycle` |
 | 5 | `edge.depth >= maxDepth` | `max_depth` |
 | 6 | expansions started `>= maxEdges` | `max_edges` |
 
 Otherwise the edge is expanded.
 
-**Stop set** for check 3: `exchange`, `dex`, `bridge`, `mixer`, `scam`, `token` by default. With `traceThroughEntities` only `mixer` stops the trace. `defi` and `other` labels never stop a trace.
+**Stop set** for check 3: `exchange`, `dex`, `bridge`, `mixer`, `scam`, `token` by default. With `traceThroughEntities` only `mixer` stops the trace. `defi` and `other` labels never stop a trace. A swap-through edge ignores `dex` and `token` labels on `far` (see [Swap-through](#swap-through)).
 
 **Path** (check 4) is the chain of subject addresses from the seed to this edge, so cycles are detected **per path**: the same address reached through two different branches is not a cycle. Transfers that already exist in the graph are linked, not re-expanded (the graph is a DAG).
 
@@ -119,7 +119,9 @@ When a candidate transfer is part of a swap (in the same transaction, the candid
 - Backward: another transfer in the candidate's transaction **sent by** the candidate's `to` address, in a different asset, with the largest such amount.
 - Forward: another transfer in the transaction **received by** the candidate's `from` address, in a different asset.
 
-For a swap-through edge, the subject becomes `near` (the swapper), only candidates in the swapped-for asset are considered (others are skipped without a drop record), the reference amount is `edge.swap.amount`, and the entity and cycle checks are skipped.
+For a swap-through edge, the subject becomes `near` (the swapper), only candidates in the swapped-for asset are considered (others are skipped without a drop record), the reference amount is `edge.swap.amount`, and the cycle check is skipped.
+
+Swap-through exists to follow a user through a DEX router, a pool or a wrapped-native contract, so only `dex` and `token` labels (and unlabeled addresses) let a swap leg continue. A swap leg whose `far` carries any other stop-set label (bridge, exchange, mixer, scam) stops with `entity`, as a non-swap edge does: a deposit into a bridge looks like a swap when the depositing contract receives another asset in the same transaction. A `tx` seed takes every leg of its transaction, including legs an entity sends on (a bridge router moving the deposit into its pool); a swap leg of a `tx` seed whose `near` carries a stop-set label therefore stops with `entity` (detail = that label's name) instead of listing the entity's transfers, which carry other users' funds. With `traceThroughEntities` both checks use the through stop set (`mixer` only).
 
 **TRON limitation:** Tronscan listings are filtered by direction, so the opposite leg of a swap is not visible in an address listing. On TRON, swap-through therefore only triggers for **seed transactions**, where the full transaction is fetched. On Ethereum, Polygon and Arbitrum it also triggers during expansion.
 
@@ -138,7 +140,7 @@ After **Expand further**, the status describes the merged graph. A continuation 
 
 | Reason | Meaning |
 |---|---|
-| `entity` | `far` is a labeled exchange, DEX, bridge, mixer, scam or token (or mixer only with `traceThroughEntities`). The label name is in `stopDetail`. |
+| `entity` | `far` is a labeled exchange, DEX, bridge, mixer, scam or token (or mixer only with `traceThroughEntities`). A swap-through edge stops only at labels other than DEX and token, and a `tx`-seed swap leg also at a labeled `near`. The label name is in `stopDetail`. |
 | `sanctioned` | `far` is OFAC-listed or labeled `sanctioned`. |
 | `mint` | `far` is the zero address (mint/burn). |
 | `no_candidates` | No transfer survived the drops. `stopDetail` is `listing_truncated` when the listing hit the page cap. |
